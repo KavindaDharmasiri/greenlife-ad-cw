@@ -19,7 +19,7 @@ namespace WinFormsApp1.GUI
         
         private void InitializeComponent()
         {
-            this.Size = new Size(600, 500);
+            this.Size = new Size(600, 620);
             this.StartPosition = FormStartPosition.CenterParent;
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
@@ -72,8 +72,7 @@ namespace WinFormsApp1.GUI
                 Text = $"Total Amount: {order.TotalAmount:C}",
                 Font = new Font("Segoe UI", 12, FontStyle.Bold),
                 Size = new Size(200, 25),
-                Location = new Point(10, 85),
-                ForeColor = Color.FromArgb(46, 204, 113)
+                Location = new Point(10, 85)
             };
             
             orderInfoPanel.Controls.AddRange(new Control[] { lblCustomer, lblOrderDate, lblStatus, lblTotal });
@@ -90,7 +89,7 @@ namespace WinFormsApp1.GUI
             // Items DataGridView
             var dgvItems = new DataGridView
             {
-                Size = new Size(520, 200),
+                Size = new Size(520, 150),
                 Location = new Point(40, 230),
                 AllowUserToAddRows = false,
                 ReadOnly = true,
@@ -98,12 +97,88 @@ namespace WinFormsApp1.GUI
                 BorderStyle = BorderStyle.FixedSingle
             };
             
+            // Summary Panel
+            var summaryPanel = new Panel
+            {
+                Size = new Size(520, 50),
+                Location = new Point(40, 390),
+                BorderStyle = BorderStyle.FixedSingle,
+                BackColor = Color.FromArgb(248, 249, 250)
+            };
+            
+            var lblGrandTotal = new Label
+            {
+                Text = $"GRAND TOTAL: {order.TotalAmount:C}",
+                Font = new Font("Segoe UI", 14, FontStyle.Bold),
+                Size = new Size(300, 30),
+                Location = new Point(200, 10),
+                TextAlign = ContentAlignment.MiddleRight,
+                ForeColor = Color.FromArgb(231, 76, 60)
+            };
+            
+            summaryPanel.Controls.Add(lblGrandTotal);
+            
+            // Order Review Section
+            var reviewPanel = new Panel
+            {
+                Size = new Size(520, 80),
+                Location = new Point(40, 450),
+                BorderStyle = BorderStyle.FixedSingle,
+                BackColor = Color.FromArgb(255, 248, 220)
+            };
+            
+            var review = StoreEngine.GetOrderReview(order.Id);
+            if (review != null)
+            {
+                var lblReviewTitle = new Label
+                {
+                    Text = "Customer Review:",
+                    Font = new Font("Segoe UI", 11, FontStyle.Bold),
+                    Size = new Size(150, 20),
+                    Location = new Point(10, 10)
+                };
+                
+                var lblRating = new Label
+                {
+                    Text = $"Rating: {review.Rating}/5 ⭐",
+                    Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                    Size = new Size(150, 20),
+                    Location = new Point(10, 35),
+                    ForeColor = Color.FromArgb(230, 126, 34)
+                };
+                
+                var lblMessage = new Label
+                {
+                    Text = !string.IsNullOrEmpty(review.Message) ? $"Message: {review.Message}" : "No message provided",
+                    Font = new Font("Segoe UI", 9),
+                    Size = new Size(490, 20),
+                    Location = new Point(10, 55),
+                    ForeColor = Color.FromArgb(100, 100, 100)
+                };
+                
+                reviewPanel.Controls.AddRange(new Control[] { lblReviewTitle, lblRating, lblMessage });
+            }
+            else
+            {
+                var lblNoReview = new Label
+                {
+                    Text = "No customer review available for this order.",
+                    Font = new Font("Segoe UI", 10, FontStyle.Italic),
+                    Size = new Size(400, 20),
+                    Location = new Point(10, 30),
+                    ForeColor = Color.Gray,
+                    TextAlign = ContentAlignment.MiddleLeft
+                };
+                
+                reviewPanel.Controls.Add(lblNoReview);
+            }
+            
             // Close Button
             var btnClose = new Button
             {
                 Text = "CLOSE",
                 Size = new Size(100, 35),
-                Location = new Point(250, 450),
+                Location = new Point(250, 550),
                 BackColor = Color.FromArgb(52, 73, 94),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat
@@ -111,7 +186,7 @@ namespace WinFormsApp1.GUI
             btnClose.FlatAppearance.BorderSize = 0;
             btnClose.Click += (s, e) => this.Close();
             
-            this.Controls.AddRange(new Control[] { lblTitle, orderInfoPanel, lblItems, dgvItems, btnClose });
+            this.Controls.AddRange(new Control[] { lblTitle, orderInfoPanel, lblItems, dgvItems, summaryPanel, reviewPanel, btnClose });
             
             // Load items data
             if (order.Items != null && order.Items.Any())

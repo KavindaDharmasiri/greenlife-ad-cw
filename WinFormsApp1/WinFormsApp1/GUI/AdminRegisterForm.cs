@@ -160,8 +160,8 @@ namespace WinFormsApp1.GUI
                 }
                 
                 // Check if username already exists
-                var existingUsers = DatabaseService.GetAllCustomers();
-                if (existingUsers.Any(u => u.Username.ToLower() == txtUsername.Text.ToLower()))
+                using var context = new StoreDbContext();
+                if (context.Users.Any(u => u.Username.ToLower() == txtUsername.Text.ToLower()))
                 {
                     MessageBox.Show("Username already exists. Please choose a different username.", "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     txtUsername.Focus();
@@ -169,15 +169,7 @@ namespace WinFormsApp1.GUI
                 }
                 
                 // Create admin
-                var admin = new Admin
-                {
-                    Username = txtUsername.Text.Trim(),
-                    Email = txtEmail.Text.Trim(),
-                    Password = AuthService.HashPassword(txtPassword.Text),
-                    AdminLevel = "Administrator"
-                };
-                
-                if (DatabaseService.SaveUser(admin))
+                if (AuthService.RegisterAdmin(txtUsername.Text.Trim(), txtEmail.Text.Trim(), txtPassword.Text, "Administrator"))
                 {
                     MessageBox.Show("Admin account created successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     this.DialogResult = DialogResult.OK;

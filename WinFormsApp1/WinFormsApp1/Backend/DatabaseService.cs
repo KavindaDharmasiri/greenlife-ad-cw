@@ -83,8 +83,49 @@ namespace WinFormsApp1.Backend
             ExecuteNonQuery(connection, createProductsTable);
             ExecuteNonQuery(connection, createOrdersTable);
             
+            // Run migrations for new columns
+            RunMigrations(connection);
+            
             // Add sample data if products table is empty
             AddSampleData(connection);
+        }
+        
+        private static void RunMigrations(MySqlConnection connection)
+        {
+            try
+            {
+                // Check and add new columns manually
+                AddColumnIfNotExists(connection, "products", "description", "TEXT");
+                AddColumnIfNotExists(connection, "products", "image_url", "VARCHAR(255)");
+                AddColumnIfNotExists(connection, "users", "last_login", "TIMESTAMP NULL");
+                AddColumnIfNotExists(connection, "orders", "delivery_address", "TEXT");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Migration error: {ex.Message}");
+            }
+        }
+        
+        private static void AddColumnIfNotExists(MySqlConnection connection, string tableName, string columnName, string columnType)
+        {
+            try
+            {
+                // Check if column exists
+                var checkQuery = $"SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{tableName}' AND COLUMN_NAME = '{columnName}'";
+                using (var cmd = new MySqlCommand(checkQuery, connection))
+                {
+                    var exists = Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+                    if (!exists)
+                    {
+                        var alterQuery = $"ALTER TABLE {tableName} ADD COLUMN {columnName} {columnType}";
+                        ExecuteNonQuery(connection, alterQuery);
+                    }
+                }
+            }
+            catch
+            {
+                // Ignore errors - column might already exist
+            }
         }
         
         private static void AddSampleData(MySqlConnection connection)
@@ -146,7 +187,7 @@ namespace WinFormsApp1.Backend
                         cmd.Parameters.AddWithValue("@username", user.Username);
                         cmd.Parameters.AddWithValue("@email", user.Email ?? "");
                         cmd.Parameters.AddWithValue("@password", user.Password);
-                        cmd.Parameters.AddWithValue("@userType", user.UserType);
+                        cmd.Parameters.AddWithValue("@userType", user is Admin ? "Admin" : "Customer");
                         cmd.Parameters.AddWithValue("@fullName", user is Customer c ? c.FullName ?? "" : "");
                         cmd.Parameters.AddWithValue("@address", user is Customer c2 ? c2.Address ?? "" : "");
                         cmd.Parameters.AddWithValue("@phone", user is Customer c3 ? c3.Phone ?? "" : "");
@@ -299,31 +340,51 @@ namespace WinFormsApp1.Backend
                 {
                     connection.Open();
                     var query = "SELECT * FROM products";
+                    System.Diagnostics.Debug.WriteLine($"Executing query: {query}");
                     
                     using (var cmd = new MySqlCommand(query, connection))
                     using (var reader = cmd.ExecuteReader())
                     {
                         while (reader.Read())
                         {
-                            products.Add(new Product
+                            var product = new Product
                             {
                                 Id = Convert.ToInt32(reader["id"]),
                                 Name = reader["name"].ToString(),
                                 Category = reader["category"].ToString(),
                                 Price = Convert.ToDecimal(reader["price"]),
-                                DiscountPercentage = reader["discount_percentage"] != DBNull.Value ? Convert.ToDecimal(reader["discount_percentage"]) : 0,
+                                DiscountPercentage = HasColumn(reader, "discount_percentage") ? Convert.ToDecimal(reader["discount_percentage"]) : 0,
                                 Stock = Convert.ToInt32(reader["stock"]),
                                 Supplier = reader["supplier"].ToString(),
-                                LowStockThreshold = Convert.ToInt32(reader["low_stock_threshold"]),
-                                Rating = reader["rating"] != DBNull.Value ? Convert.ToDecimal(reader["rating"]) : 0,
-                                ReviewCount = reader["review_count"] != DBNull.Value ? Convert.ToInt32(reader["review_count"]) : 0
-                            });
+                                LowStockThreshold = HasColumn(reader, "low_stock_threshold") ? Convert.ToInt32(reader["low_stock_threshold"]) : 10,
+                                Rating = HasColumn(reader, "rating") ? Convert.ToDecimal(reader["rating"]) : 0,
+                                ReviewCount = HasColumn(reader, "review_count") ? Convert.ToInt32(reader["review_count"]) : 0
+                            };
+                            products.Add(product);
+                            System.Diagnostics.Debug.WriteLine($"Loaded product: {product.Name}");
                         }
                     }
                 }
+                System.Diagnostics.Debug.WriteLine($"Total products loaded: {products.Count}");
             }
-            catch { }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"GetAllProducts error: {ex.Message}");
+                throw;
+            }
             return products;
+        }
+        
+        private static bool HasColumn(IDataReader reader, string columnName)
+        {
+            try
+            {
+                return reader[columnName] != null;
+            }
+            catch
+            {
+                return false;
+            }
         }
         
         public static bool DeleteProduct(int productId)

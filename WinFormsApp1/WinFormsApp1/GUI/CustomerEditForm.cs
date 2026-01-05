@@ -20,7 +20,7 @@ namespace WinFormsApp1.GUI
         
         private void InitializeComponent()
         {
-            this.Size = new Size(450, 400);
+            this.Size = new Size(450, 450);
             this.StartPosition = FormStartPosition.CenterParent;
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;

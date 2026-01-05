@@ -79,10 +79,10 @@ namespace WinFormsApp1.GUI
         
         private void CreateProductsTab()
         {
-            var productsTab = new TabPage("Products");
+            var productsTab = new TabPage("🛍️ Products");
             
             // Search controls
-            var searchPanel = new Panel { Size = new Size(950, 80), Location = new Point(10, 10), BackColor = Color.FromArgb(240, 240, 240) };
+            var searchPanel = new Panel { Size = new Size(950, 120), Location = new Point(10, 10), BackColor = Color.FromArgb(240, 240, 240) };
             
             txtSearch = new TextBox { Size = new Size(200, 25), Location = new Point(10, 15), PlaceholderText = "Search products..." };
             
@@ -93,23 +93,49 @@ namespace WinFormsApp1.GUI
             txtMinPrice = new TextBox { Size = new Size(80, 25), Location = new Point(350, 15), PlaceholderText = "Min Price" };
             txtMaxPrice = new TextBox { Size = new Size(80, 25), Location = new Point(440, 15), PlaceholderText = "Max Price" };
             
+            var cmbSort = new ComboBox { Size = new Size(120, 25), Location = new Point(530, 15), DropDownStyle = ComboBoxStyle.DropDownList };
+            cmbSort.Items.AddRange(new[] { "Sort by Name", "Sort by Price", "Sort by Rating", "Sort by Stock" });
+            cmbSort.SelectedIndex = 0;
+            
+            var chkInStock = new CheckBox { Text = "In Stock Only", Size = new Size(100, 25), Location = new Point(660, 15) };
+            
             var btnSearch = new Button
             {
-                Text = "Search",
+                Text = "🔍 Search",
                 Size = new Size(80, 25),
-                Location = new Point(530, 15),
+                Location = new Point(10, 50),
                 BackColor = Color.FromArgb(52, 152, 219),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat
             };
             btnSearch.FlatAppearance.BorderSize = 0;
-            btnSearch.Click += BtnSearch_Click;
+            btnSearch.Click += (s, e) => PerformAdvancedSearch(cmbSort.SelectedIndex, chkInStock.Checked);
+            
+            var btnClearSearch = new Button
+            {
+                Text = "🔄 Clear",
+                Size = new Size(80, 25),
+                Location = new Point(100, 50),
+                BackColor = Color.FromArgb(149, 165, 166),
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat
+            };
+            btnClearSearch.FlatAppearance.BorderSize = 0;
+            btnClearSearch.Click += (s, e) => {
+                txtSearch.Clear();
+                txtMinPrice.Clear();
+                txtMaxPrice.Clear();
+                cmbCategory.SelectedIndex = 0;
+                cmbSort.SelectedIndex = 0;
+                chkInStock.Checked = false;
+                LoadProducts();
+            };
             
             var btnAddToCart = new Button
             {
-                Text = "Add to Cart",
+                Text = "🛒 Add to Cart",
                 Size = new Size(100, 25),
-                Location = new Point(620, 15),
+                Location = new Point(200, 50),
                 BackColor = Color.FromArgb(46, 204, 113),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat
@@ -119,9 +145,9 @@ namespace WinFormsApp1.GUI
             
             var btnReview = new Button
             {
-                Text = "Rate Product",
+                Text = "⭐ Rate Product",
                 Size = new Size(100, 25),
-                Location = new Point(730, 15),
+                Location = new Point(310, 50),
                 BackColor = Color.FromArgb(230, 126, 34),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat
@@ -129,13 +155,16 @@ namespace WinFormsApp1.GUI
             btnReview.FlatAppearance.BorderSize = 0;
             btnReview.Click += BtnReview_Click;
             
-            searchPanel.Controls.AddRange(new Control[] { txtSearch, cmbCategory, txtMinPrice, txtMaxPrice, btnSearch, btnAddToCart, btnReview });
+            searchPanel.Controls.AddRange(new Control[] { 
+                txtSearch, cmbCategory, txtMinPrice, txtMaxPrice, cmbSort, chkInStock,
+                btnSearch, btnClearSearch, btnAddToCart, btnReview 
+            });
             
             // Products grid
             dgvProducts = new DataGridView
             {
-                Size = new Size(950, 480),
-                Location = new Point(10, 100),
+                Size = new Size(950, 450),
+                Location = new Point(10, 140),
                 AllowUserToAddRows = false,
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect,
                 ReadOnly = true
@@ -249,6 +278,39 @@ namespace WinFormsApp1.GUI
                 }
             };
             
+            var btnRateOrder = new Button
+            {
+                Text = "⭐ Rate Order",
+                Size = new Size(130, 30),
+                Location = new Point(290, 10),
+                BackColor = Color.FromArgb(230, 126, 34),
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat
+            };
+            btnRateOrder.FlatAppearance.BorderSize = 0;
+            btnRateOrder.Click += (s, e) => {
+                if (dgvOrders.SelectedRows.Count > 0)
+                {
+                    var orderId = (int)dgvOrders.SelectedRows[0].Cells["OrderID"].Value;
+                    var order = StoreEngine.Orders.FirstOrDefault(o => o.Id == orderId);
+                    if (order != null && order.Status == "Delivered")
+                    {
+                        using (var ratingForm = new OrderRatingForm(order, currentCustomer))
+                        {
+                            ratingForm.ShowDialog();
+                        }
+                    }
+                    else if (order?.Status != "Delivered")
+                    {
+                        MessageBox.Show("You can only rate delivered orders.", "Rating Not Available");
+                    }
+                }
+                else
+                {
+                    MessageBox.Show("Please select an order to rate.", "Selection Required");
+                }
+            };
+            
             dgvOrders = new DataGridView
             {
                 Size = new Size(950, 520),
@@ -258,7 +320,7 @@ namespace WinFormsApp1.GUI
                 ReadOnly = true
             };
             
-            ordersTab.Controls.AddRange(new Control[] { btnRefresh, btnViewDetails, dgvOrders });
+            ordersTab.Controls.AddRange(new Control[] { btnRefresh, btnViewDetails, btnRateOrder, dgvOrders });
             tabControl.TabPages.Add(ordersTab);
         }
         
@@ -329,9 +391,9 @@ namespace WinFormsApp1.GUI
                     p.Id,
                     p.Name,
                     p.Category,
-                    OriginalPrice = p.Price.ToString("C"),
+                    OriginalPrice = "Rs " + p.Price.ToString("F2"),
                     Discount = p.DiscountPercentage > 0 ? $"{p.DiscountPercentage}%" : "None",
-                    FinalPrice = p.DiscountedPrice.ToString("C"),
+                    FinalPrice = "Rs " + p.DiscountedPrice.ToString("F2"),
                     p.Stock,
                     Rating = p.Rating > 0 ? $"{p.Rating:F1}/5 ({p.ReviewCount})" : "No reviews"
                 }).ToList();
@@ -374,63 +436,63 @@ namespace WinFormsApp1.GUI
                 c.ProductName,
                 c.Price,
                 c.Quantity,
-                Total = (c.Price * c.Quantity).ToString("C")
+                Total = "Rs " + (c.Price * c.Quantity).ToString("F2")
             }).ToList();
         }
         
         private void LoadOrders()
         {
             var customerOrders = StoreEngine.Orders.Where(o => o.CustomerUsername == currentCustomer.Username).OrderByDescending(o => o.OrderDate);
-            dgvOrders.DataSource = customerOrders.Select(o => new
-            {
-                OrderID = o.Id,
-                OrderDate = o.OrderDate.ToString("yyyy-MM-dd HH:mm"),
-                Status = o.Status,
-                Items = o.Items?.Count ?? 0,
-                TotalAmount = o.TotalAmount.ToString("C")
+            dgvOrders.DataSource = customerOrders.Select(o => {
+                var review = StoreEngine.GetOrderReview(o.Id);
+                return new
+                {
+                    OrderID = o.Id,
+                    OrderDate = o.OrderDate.ToString("yyyy-MM-dd HH:mm"),
+                    Status = o.Status,
+                    Items = o.Items?.Count ?? 0,
+                    TotalAmount = "Rs " + o.TotalAmount.ToString("F2"),
+                    Review = review != null ? $"{review.Rating}/5 ⭐" : "Not Reviewed"
+                };
             }).ToList();
         }
         
-        private void BtnSearch_Click(object sender, EventArgs e)
+        private void PerformAdvancedSearch(int sortIndex, bool inStockOnly)
         {
-            try
-            {
-                var products = StoreEngine.Products.AsEnumerable();
+            ExceptionHandler.SafeExecute(() => {
+                var criteria = new SearchCriteria
+                {
+                    Name = txtSearch.Text,
+                    Category = cmbCategory.SelectedIndex > 0 ? cmbCategory.Text : null,
+                    InStock = inStockOnly ? true : null
+                };
                 
-                // Search by name
-                if (!string.IsNullOrEmpty(txtSearch.Text))
-                    products = products.Where(p => p.Name.ToLower().Contains(txtSearch.Text.ToLower()));
+                if (ValidationHelper.IsValidPrice(txtMinPrice.Text, out decimal minPrice))
+                    criteria.MinPrice = minPrice;
+                    
+                if (ValidationHelper.IsValidPrice(txtMaxPrice.Text, out decimal maxPrice))
+                    criteria.MaxPrice = maxPrice;
                 
-                // Filter by category
-                if (cmbCategory.SelectedIndex > 0)
-                    products = products.Where(p => p.Category == cmbCategory.Text);
+                var results = SearchEngine.AdvancedFilter(StoreEngine.Products, criteria);
                 
-                // Filter by price range
-                if (decimal.TryParse(txtMinPrice.Text, out decimal minPrice))
-                    products = products.Where(p => p.DiscountedPrice >= minPrice);
+                // Apply sorting
+                var sortCriteria = (SortCriteria)sortIndex;
+                results = SearchEngine.SortProducts(results, sortCriteria, false); // Descending order
                 
-                if (decimal.TryParse(txtMaxPrice.Text, out decimal maxPrice))
-                    products = products.Where(p => p.DiscountedPrice <= maxPrice);
-                
-                dgvProducts.DataSource = products.Select(p => new
+                dgvProducts.DataSource = results.Select(p => new
                 {
                     p.Id,
                     p.Name,
                     p.Category,
-                    OriginalPrice = p.Price.ToString("C"),
+                    OriginalPrice = "Rs " + p.Price.ToString("F2"),
                     Discount = p.DiscountPercentage > 0 ? $"{p.DiscountPercentage}%" : "None",
-                    FinalPrice = p.DiscountedPrice.ToString("C"),
+                    FinalPrice = "Rs " + p.DiscountedPrice.ToString("F2"),
                     p.Stock,
                     Rating = p.Rating > 0 ? $"{p.Rating:F1}/5 ({p.ReviewCount})" : "No reviews"
                 }).ToList();
                 
-                var resultCount = products.Count();
-                MessageBox.Show($"Found {resultCount} product(s) matching your search.", "Search Results");
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Search error: {ex.Message}", "Error");
-            }
+                MessageBox.Show($"Found {results.Count} product(s) matching your criteria.", "Search Results");
+            }, "Advanced Search");
         }
         
         private void BtnAddToCart_Click(object sender, EventArgs e)
@@ -444,7 +506,7 @@ namespace WinFormsApp1.GUI
                 {
                     // Ask for quantity
                     string input = Microsoft.VisualBasic.Interaction.InputBox(
-                        $"Enter quantity for {product.Name}:\n(Available: {product.Stock})\nPrice: {product.DiscountedPrice:C}", 
+                        $"Enter quantity for {product.Name}:\n(Available: {product.Stock})\nPrice: Rs {product.DiscountedPrice:F2}", 
                         "Add to Cart", "1");
                     
                     if (int.TryParse(input, out int quantity) && quantity > 0)
@@ -467,7 +529,7 @@ namespace WinFormsApp1.GUI
                                 });
                             }
                             LoadCart();
-                            MessageBox.Show($"{quantity} x {product.Name} added to cart!\nTotal: {(product.DiscountedPrice * quantity):C}", "Success");
+                            MessageBox.Show($"{quantity} x {product.Name} added to cart!\nTotal: Rs {(product.DiscountedPrice * quantity):F2}", "Success");
                         }
                         else
                         {
@@ -539,14 +601,14 @@ namespace WinFormsApp1.GUI
                 };
                 
                 // Save order to database
-                DatabaseService.SaveOrder(order);
+                StoreEngine.ProcessOrder(order);
                 
                 cartItems.Clear();
                 LoadCart();
                 LoadOrders();
                 LoadProducts(); // Refresh products to show updated stock
                 
-                MessageBox.Show($"Order placed successfully! Total: {totalAmount:C}\nStock has been updated.", "Success");
+                MessageBox.Show($"Order placed successfully! Total: Rs {totalAmount:F2}\nStock has been updated.", "Success");
             }
             else
             {

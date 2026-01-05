@@ -10,26 +10,46 @@ namespace WinFormsApp1
         {
             ApplicationConfiguration.Initialize();
             
-            // Initialize database
-            if (!DatabaseService.InitializeDatabase())
+            // Initialize database using Entity Framework
+            try
             {
-                MessageBox.Show("Failed to connect to database. Please ensure MySQL is running.", "Database Error");
-                return;
+                using var context = new StoreDbContext();
+                context.InitializeDatabase();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Database connection failed. Running in offline mode.\n\nError: {ex.Message}", "Database Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             
-            using (ModernLoginForm loginForm = new ModernLoginForm())
+            bool keepRunning = true;
+            while (keepRunning)
             {
-                if (loginForm.ShowDialog() == DialogResult.OK)
+                using (ModernLoginForm loginForm = new ModernLoginForm())
                 {
-                    var user = loginForm.AuthenticatedUser;
-                    
-                    if (user is Admin)
+                    if (loginForm.ShowDialog() == DialogResult.OK)
                     {
-                        Application.Run(new AdminForm());
+                        var user = loginForm.AuthenticatedUser;
+                        
+                        if (user is Admin)
+                        {
+                            using (var adminForm = new AdminForm())
+                            {
+                                if (adminForm.ShowDialog() != DialogResult.Cancel)
+                                    keepRunning = false;
+                            }
+                        }
+                        else if (user is Customer customer)
+                        {
+                            using (var customerForm = new CustomerForm(customer))
+                            {
+                                if (customerForm.ShowDialog() != DialogResult.Cancel)
+                                    keepRunning = false;
+                            }
+                        }
                     }
-                    else if (user is Customer customer)
+                    else
                     {
-                        Application.Run(new CustomerForm(customer));
+                        keepRunning = false;
                     }
                 }
             }

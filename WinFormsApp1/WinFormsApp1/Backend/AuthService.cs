@@ -12,22 +12,38 @@ namespace WinFormsApp1.Backend
             if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password))
                 return null;
                 
-            var hashedPassword = HashPassword(password);
-            var user = DatabaseService.GetUser(username, hashedPassword);
-            
-            // Default admin for testing if database is empty
-            if (user == null && username == "admin" && password == "admin123")
+            try
             {
-                return new Admin { Username = "admin", Email = "admin@store.com", AdminLevel = "SuperAdmin" };
+                using var context = new StoreDbContext();
+                var hashedPassword = HashPassword(password);
+                var user = context.Users.FirstOrDefault(u => u.Username == username && u.Password == hashedPassword);
+                
+                // Default admin for testing if database is empty
+                if (user == null && username == "admin" && password == "admin123")
+                {
+                    return new Admin { Username = "admin", Email = "admin@store.com", AdminLevel = "SuperAdmin" };
+                }
+                
+                return user;
             }
-            
-            return user;
+            catch
+            {
+                return null;
+            }
         }
         
         public static bool RegisterCustomer(string username, string email, string password, string fullName, string address, string phone)
         {
             try
             {
+                using var context = new StoreDbContext();
+                
+                // Check if username already exists
+                if (context.Users.Any(u => u.Username == username))
+                {
+                    return false;
+                }
+                
                 var customer = new Customer
                 {
                     Username = username,
@@ -38,7 +54,37 @@ namespace WinFormsApp1.Backend
                     Phone = phone
                 };
                 
-                return DatabaseService.SaveUser(customer);
+                context.Users.Add(customer);
+                return context.SaveChanges() > 0;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+        
+        public static bool RegisterAdmin(string username, string email, string password, string adminLevel)
+        {
+            try
+            {
+                using var context = new StoreDbContext();
+                
+                // Check if username already exists
+                if (context.Users.Any(u => u.Username == username))
+                {
+                    return false;
+                }
+                
+                var admin = new Admin
+                {
+                    Username = username,
+                    Email = email,
+                    Password = HashPassword(password),
+                    AdminLevel = adminLevel
+                };
+                
+                context.Users.Add(admin);
+                return context.SaveChanges() > 0;
             }
             catch
             {

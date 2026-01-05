@@ -176,7 +176,7 @@ namespace WinFormsApp1.GUI
             this.Controls.Add(this.mainPanel);
         }
         
-        private void btnLogin_Click(object sender, EventArgs e)
+        private void btnLogin_Click(object? sender, EventArgs e)
         {
             try
             {
@@ -203,7 +203,7 @@ namespace WinFormsApp1.GUI
             }
         }
         
-        private void btnRegister_Click(object sender, EventArgs e)
+        private void btnRegister_Click(object? sender, EventArgs e)
         {
             using (var registerForm = new RegisterForm())
             {

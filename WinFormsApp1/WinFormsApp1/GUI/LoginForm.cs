@@ -183,7 +183,7 @@ namespace WinFormsApp1.GUI
             this.ResumeLayout(false);
         }
         
-        private void MainPanel_Paint(object sender, PaintEventArgs e)
+        private void MainPanel_Paint(object? sender, PaintEventArgs e)
         {
             using (var brush = new SolidBrush(Color.FromArgb(50, 0, 0, 0)))
             {
@@ -191,7 +191,7 @@ namespace WinFormsApp1.GUI
             }
         }
         
-        private void btnLogin_Click(object sender, EventArgs e)
+        private void btnLogin_Click(object? sender, EventArgs e)
         {
             try
             {
@@ -214,7 +214,7 @@ namespace WinFormsApp1.GUI
             }
         }
         
-        private void btnRegister_Click(object sender, EventArgs e)
+        private void btnRegister_Click(object? sender, EventArgs e)
         {
             using (var registerForm = new RegisterForm())
             {

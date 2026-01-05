@@ -101,30 +101,33 @@ namespace WinFormsApp1.GUI
         
         private void BtnSave_Click(object sender, EventArgs e)
         {
-            try
-            {
-                // Validation
-                if (string.IsNullOrWhiteSpace(txtName.Text))
+            ExceptionHandler.SafeExecute(() => {
+                // Comprehensive validation
+                if (!ValidationHelper.IsNotEmpty(txtName.Text))
                 {
                     MessageBox.Show("Product name is required.", "Validation Error");
+                    txtName.Focus();
                     return;
                 }
                 
-                if (string.IsNullOrWhiteSpace(txtCategory.Text))
+                if (!ValidationHelper.IsNotEmpty(txtCategory.Text))
                 {
                     MessageBox.Show("Category is required.", "Validation Error");
+                    txtCategory.Focus();
                     return;
                 }
                 
-                if (!decimal.TryParse(txtPrice.Text, out decimal price) || price <= 0)
+                if (!ValidationHelper.IsValidPrice(txtPrice.Text, out decimal price))
                 {
-                    MessageBox.Show("Please enter a valid price.", "Validation Error");
+                    MessageBox.Show("Please enter a valid price (greater than 0).", "Validation Error");
+                    txtPrice.Focus();
                     return;
                 }
                 
-                if (!int.TryParse(txtStock.Text, out int stock) || stock < 0)
+                if (!ValidationHelper.IsValidStock(txtStock.Text, out int stock))
                 {
-                    MessageBox.Show("Please enter a valid stock quantity.", "Validation Error");
+                    MessageBox.Show("Please enter a valid stock quantity (0 or greater).", "Validation Error");
+                    txtStock.Focus();
                     return;
                 }
                 
@@ -140,7 +143,21 @@ namespace WinFormsApp1.GUI
                         Supplier = txtSupplier.Text.Trim()
                     };
                     
-                    StoreEngine.AddProduct(product);
+                    if (!product.IsValid())
+                    {
+                        MessageBox.Show("Product data is invalid. Please check all fields.", "Validation Error");
+                        return;
+                    }
+                    
+                    if (StoreEngine.AddProduct(product))
+                    {
+                        MessageBox.Show("Product added successfully!", "Success");
+                        this.DialogResult = DialogResult.OK;
+                    }
+                    else
+                    {
+                        MessageBox.Show("Failed to add product. Please try again.", "Error");
+                    }
                 }
                 else
                 {
@@ -151,15 +168,23 @@ namespace WinFormsApp1.GUI
                     currentProduct.Stock = stock;
                     currentProduct.Supplier = txtSupplier.Text.Trim();
                     
-                    StoreEngine.UpdateProduct(currentProduct);
+                    if (!currentProduct.IsValid())
+                    {
+                        MessageBox.Show("Product data is invalid. Please check all fields.", "Validation Error");
+                        return;
+                    }
+                    
+                    if (StoreEngine.UpdateProduct(currentProduct))
+                    {
+                        MessageBox.Show("Product updated successfully!", "Success");
+                        this.DialogResult = DialogResult.OK;
+                    }
+                    else
+                    {
+                        MessageBox.Show("Failed to update product. Please try again.", "Error");
+                    }
                 }
-                
-                this.DialogResult = DialogResult.OK;
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Error saving product: {ex.Message}", "Error");
-            }
+            }, "Product Save Operation");
         }
     }
 }

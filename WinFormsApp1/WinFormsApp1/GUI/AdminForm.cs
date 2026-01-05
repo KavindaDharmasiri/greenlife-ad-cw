@@ -2,6 +2,7 @@
 using System.Drawing;
 using System.Windows.Forms;
 using System.Linq;
+using System.IO;
 using WinFormsApp1.Backend;
 
 namespace WinFormsApp1.GUI
@@ -372,17 +373,7 @@ namespace WinFormsApp1.GUI
             btnExportCSV.FlatAppearance.BorderSize = 0;
             btnExportCSV.Click += (s, e) => ExportOrdersToCSV();
             
-            var btnExportPDF = new Button
-            {
-                Text = "📄 Export PDF",
-                Size = new Size(100, 25),
-                Location = new Point(710, 12),
-                BackColor = Color.FromArgb(192, 57, 43),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat
-            };
-            btnExportPDF.FlatAppearance.BorderSize = 0;
-            btnExportPDF.Click += (s, e) => ExportOrdersToPDF();
+
             
             dgvOrders = new DataGridView
             {
@@ -393,7 +384,7 @@ namespace WinFormsApp1.GUI
                 ReadOnly = true
             };
             
-            tab.Controls.AddRange(new Control[] { lblStatus, cmbStatus, btnUpdateStatus, btnRefreshOrders, btnViewDetails, btnExportCSV, btnExportPDF, dgvOrders });
+            tab.Controls.AddRange(new Control[] { lblStatus, cmbStatus, btnUpdateStatus, btnRefreshOrders, btnViewDetails, btnExportCSV, dgvOrders });
         }
         
         private void LoadData()
@@ -445,14 +436,18 @@ namespace WinFormsApp1.GUI
             try
             {
                 var orders = StoreEngine.Orders;
-                dgvOrders.DataSource = orders.Select(o => new
-                {
-                    o.Id,
-                    o.CustomerUsername,
-                    OrderDate = o.OrderDate.ToString("yyyy-MM-dd HH:mm"),
-                    o.Status,
-                    TotalAmount = o.TotalAmount.ToString("C"),
-                    ItemCount = o.Items?.Count ?? 0
+                dgvOrders.DataSource = orders.Select(o => {
+                    var review = StoreEngine.GetOrderReview(o.Id);
+                    return new
+                    {
+                        o.Id,
+                        o.CustomerUsername,
+                        OrderDate = o.OrderDate.ToString("yyyy-MM-dd HH:mm"),
+                        o.Status,
+                        TotalAmount = "Rs " + o.TotalAmount.ToString("F2"),
+                        ItemCount = o.Items?.Count ?? 0,
+                        Review = review != null ? $"{review.Rating}/5 ⭐" : "Not Reviewed"
+                    };
                 }).ToList();
             }
             catch (Exception ex)
@@ -668,8 +663,7 @@ namespace WinFormsApp1.GUI
         
         private void ExportOrdersToCSV()
         {
-            try
-            {
+            ExceptionHandler.SafeExecute(() => {
                 using (var saveDialog = new SaveFileDialog())
                 {
                     saveDialog.Filter = "CSV files (*.csv)|*.csv";
@@ -677,60 +671,19 @@ namespace WinFormsApp1.GUI
                     
                     if (saveDialog.ShowDialog() == DialogResult.OK)
                     {
-                        var csv = new System.Text.StringBuilder();
-                        csv.AppendLine("Order ID,Customer,Order Date,Status,Total Amount,Items Count");
-                        
-                        foreach (var order in StoreEngine.Orders)
+                        if (DataExporter.ExportOrdersToCSV(saveDialog.FileName))
                         {
-                            csv.AppendLine($"{order.Id},{order.CustomerUsername},{order.OrderDate:yyyy-MM-dd HH:mm},{order.Status},{order.TotalAmount:F2},{order.Items?.Count ?? 0}");
+                            MessageBox.Show($"Orders exported successfully to {saveDialog.FileName}", "Export Complete");
                         }
-                        
-                        System.IO.File.WriteAllText(saveDialog.FileName, csv.ToString());
-                        MessageBox.Show($"Orders exported successfully to {saveDialog.FileName}", "Export Complete");
+                        else
+                        {
+                            MessageBox.Show("Export failed. Please check the error log.", "Export Error");
+                        }
                     }
                 }
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Export failed: {ex.Message}", "Error");
-            }
+            }, "CSV Export");
         }
         
-        private void ExportOrdersToPDF()
-        {
-            try
-            {
-                using (var saveDialog = new SaveFileDialog())
-                {
-                    saveDialog.Filter = "PDF files (*.pdf)|*.pdf";
-                    saveDialog.FileName = $"Orders_Report_{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
-                    
-                    if (saveDialog.ShowDialog() == DialogResult.OK)
-                    {
-                        var html = new System.Text.StringBuilder();
-                        html.AppendLine("<html><head><title>Orders Report</title></head><body>");
-                        html.AppendLine($"<h1>Green Life Store - Orders Report</h1>");
-                        html.AppendLine($"<p>Generated on: {DateTime.Now:yyyy-MM-dd HH:mm:ss}</p>");
-                        html.AppendLine("<table border='1' style='border-collapse:collapse;width:100%'>");
-                        html.AppendLine("<tr><th>Order ID</th><th>Customer</th><th>Date</th><th>Status</th><th>Amount</th><th>Items</th></tr>");
-                        
-                        foreach (var order in StoreEngine.Orders)
-                        {
-                            html.AppendLine($"<tr><td>{order.Id}</td><td>{order.CustomerUsername}</td><td>{order.OrderDate:yyyy-MM-dd}</td><td>{order.Status}</td><td>${order.TotalAmount:F2}</td><td>{order.Items?.Count ?? 0}</td></tr>");
-                        }
-                        
-                        html.AppendLine("</table></body></html>");
-                        
-                        // Simple HTML to PDF conversion (basic implementation)
-                        System.IO.File.WriteAllText(saveDialog.FileName.Replace(".pdf", ".html"), html.ToString());
-                        MessageBox.Show($"Orders report saved as HTML: {saveDialog.FileName.Replace(".pdf", ".html")}\n\nNote: For PDF conversion, please open the HTML file in a browser and print to PDF.", "Export Complete");
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Export failed: {ex.Message}", "Error");
-            }
-        }
+
     }
 }
