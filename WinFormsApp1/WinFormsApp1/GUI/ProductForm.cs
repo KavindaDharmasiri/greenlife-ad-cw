@@ -21,7 +21,7 @@ namespace WinFormsApp1.GUI
         
         private void InitializeComponent()
         {
-            this.Size = new Size(400, 400);
+            this.Size = new Size(400, 450);
             this.StartPosition = FormStartPosition.CenterParent;
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
@@ -64,8 +64,10 @@ namespace WinFormsApp1.GUI
                 Location = new Point(50, 380),
                 BackColor = Color.FromArgb(46, 204, 113),
                 ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 10, FontStyle.Bold)
             };
+            btnSave.FlatAppearance.BorderSize = 0;
             btnSave.Click += BtnSave_Click;
             
             btnCancel = new Button
@@ -75,8 +77,10 @@ namespace WinFormsApp1.GUI
                 Location = new Point(200, 380),
                 BackColor = Color.Gray,
                 ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 10, FontStyle.Bold)
             };
+            btnCancel.FlatAppearance.BorderSize = 0;
             btnCancel.Click += (s, e) => this.DialogResult = DialogResult.Cancel;
             
             this.Controls.AddRange(new Control[] {

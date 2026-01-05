@@ -61,9 +61,12 @@ namespace WinFormsApp1.Backend
                     name VARCHAR(100) NOT NULL,
                     category VARCHAR(50),
                     price DECIMAL(10,2) NOT NULL,
+                    discount_percentage DECIMAL(5,2) DEFAULT 0,
                     stock INT DEFAULT 0,
                     supplier VARCHAR(100),
                     low_stock_threshold INT DEFAULT 10,
+                    rating DECIMAL(3,2) DEFAULT 0,
+                    review_count INT DEFAULT 0,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )";
             
@@ -79,6 +82,44 @@ namespace WinFormsApp1.Backend
             ExecuteNonQuery(connection, createUsersTable);
             ExecuteNonQuery(connection, createProductsTable);
             ExecuteNonQuery(connection, createOrdersTable);
+            
+            // Add sample data if products table is empty
+            AddSampleData(connection);
+        }
+        
+        private static void AddSampleData(MySqlConnection connection)
+        {
+            try
+            {
+                // Check if products exist
+                var checkQuery = "SELECT COUNT(*) FROM products";
+                using (var cmd = new MySqlCommand(checkQuery, connection))
+                {
+                    var count = Convert.ToInt32(cmd.ExecuteScalar());
+                    if (count == 0)
+                    {
+                        // Add sample products
+                        var insertProducts = @"
+                            INSERT INTO products (name, category, price, stock, supplier) VALUES
+                            ('Laptop', 'Electronics', 999.99, 15, 'TechCorp'),
+                            ('Mouse', 'Electronics', 25.99, 50, 'TechCorp'),
+                            ('Keyboard', 'Electronics', 79.99, 30, 'TechCorp'),
+                            ('Monitor', 'Electronics', 299.99, 20, 'DisplayTech'),
+                            ('Headphones', 'Electronics', 149.99, 25, 'AudioMax')
+                        ";
+                        
+                        using (var insertCmd = new MySqlCommand(insertProducts, connection))
+                        {
+                            insertCmd.ExecuteNonQuery();
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                // Log error but don't fail initialization
+                System.Diagnostics.Debug.WriteLine($"Sample data error: {ex.Message}");
+            }
         }
         
         private static void ExecuteNonQuery(MySqlConnection connection, string query)
@@ -214,13 +255,13 @@ namespace WinFormsApp1.Backend
                     
                     if (product.Id == 0)
                     {
-                        query = @"INSERT INTO products (name, category, price, stock, supplier, low_stock_threshold) 
-                                 VALUES (@name, @category, @price, @stock, @supplier, @threshold)";
+                        query = @"INSERT INTO products (name, category, price, discount_percentage, stock, supplier, low_stock_threshold, rating, review_count) 
+                                 VALUES (@name, @category, @price, @discount, @stock, @supplier, @threshold, @rating, @reviewCount)";
                     }
                     else
                     {
-                        query = @"UPDATE products SET name=@name, category=@category, price=@price, 
-                                 stock=@stock, supplier=@supplier WHERE id=@id";
+                        query = @"UPDATE products SET name=@name, category=@category, price=@price, discount_percentage=@discount,
+                                 stock=@stock, supplier=@supplier, rating=@rating, review_count=@reviewCount WHERE id=@id";
                     }
                     
                     using (var cmd = new MySqlCommand(query, connection))
@@ -228,8 +269,11 @@ namespace WinFormsApp1.Backend
                         cmd.Parameters.AddWithValue("@name", product.Name);
                         cmd.Parameters.AddWithValue("@category", product.Category);
                         cmd.Parameters.AddWithValue("@price", product.Price);
+                        cmd.Parameters.AddWithValue("@discount", product.DiscountPercentage);
                         cmd.Parameters.AddWithValue("@stock", product.Stock);
                         cmd.Parameters.AddWithValue("@supplier", product.Supplier ?? "");
+                        cmd.Parameters.AddWithValue("@rating", product.Rating);
+                        cmd.Parameters.AddWithValue("@reviewCount", product.ReviewCount);
                         
                         if (product.Id == 0)
                             cmd.Parameters.AddWithValue("@threshold", product.LowStockThreshold);
@@ -267,9 +311,12 @@ namespace WinFormsApp1.Backend
                                 Name = reader["name"].ToString(),
                                 Category = reader["category"].ToString(),
                                 Price = Convert.ToDecimal(reader["price"]),
+                                DiscountPercentage = reader["discount_percentage"] != DBNull.Value ? Convert.ToDecimal(reader["discount_percentage"]) : 0,
                                 Stock = Convert.ToInt32(reader["stock"]),
                                 Supplier = reader["supplier"].ToString(),
-                                LowStockThreshold = Convert.ToInt32(reader["low_stock_threshold"])
+                                LowStockThreshold = Convert.ToInt32(reader["low_stock_threshold"]),
+                                Rating = reader["rating"] != DBNull.Value ? Convert.ToDecimal(reader["rating"]) : 0,
+                                ReviewCount = reader["review_count"] != DBNull.Value ? Convert.ToInt32(reader["review_count"]) : 0
                             });
                         }
                     }
@@ -340,12 +387,81 @@ namespace WinFormsApp1.Backend
                 using (var connection = new MySqlConnection(connectionString))
                 {
                     connection.Open();
-                    var query = "UPDATE orders SET status = @status WHERE id = @id";
                     
+                    // First check if order exists
+                    var checkQuery = "SELECT COUNT(*) FROM orders WHERE id = @id";
+                    using (var checkCmd = new MySqlCommand(checkQuery, connection))
+                    {
+                        checkCmd.Parameters.AddWithValue("@id", orderId);
+                        var exists = Convert.ToInt32(checkCmd.ExecuteScalar()) > 0;
+                        if (!exists)
+                        {
+                            return false;
+                        }
+                    }
+                    
+                    // Update the status
+                    var query = "UPDATE orders SET status = @status WHERE id = @id";
                     using (var cmd = new MySqlCommand(query, connection))
                     {
                         cmd.Parameters.AddWithValue("@status", status);
                         cmd.Parameters.AddWithValue("@id", orderId);
+                        return cmd.ExecuteNonQuery() > 0;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"UpdateOrderStatus error: {ex.Message}");
+                return false;
+            }
+        }
+        
+        public static bool SaveOrder(Order order)
+        {
+            try
+            {
+                using (var connection = new MySqlConnection(connectionString))
+                {
+                    connection.Open();
+                    var query = @"INSERT INTO orders (customer_username, order_date, status, total_amount) 
+                                 VALUES (@username, @date, @status, @amount)";
+                    
+                    using (var cmd = new MySqlCommand(query, connection))
+                    {
+                        cmd.Parameters.AddWithValue("@username", order.CustomerUsername);
+                        cmd.Parameters.AddWithValue("@date", order.OrderDate);
+                        cmd.Parameters.AddWithValue("@status", order.Status);
+                        cmd.Parameters.AddWithValue("@amount", order.TotalAmount);
+                        
+                        return cmd.ExecuteNonQuery() > 0;
+                    }
+                }
+            }
+            catch
+            {
+                return false;
+            }
+        }
+        
+        public static bool UpdateCustomer(Customer customer)
+        {
+            try
+            {
+                using (var connection = new MySqlConnection(connectionString))
+                {
+                    connection.Open();
+                    var query = @"UPDATE users SET email=@email, full_name=@fullName, address=@address, phone=@phone 
+                                 WHERE username=@username AND user_type='Customer'";
+                    
+                    using (var cmd = new MySqlCommand(query, connection))
+                    {
+                        cmd.Parameters.AddWithValue("@email", customer.Email ?? "");
+                        cmd.Parameters.AddWithValue("@fullName", customer.FullName ?? "");
+                        cmd.Parameters.AddWithValue("@address", customer.Address ?? "");
+                        cmd.Parameters.AddWithValue("@phone", customer.Phone ?? "");
+                        cmd.Parameters.AddWithValue("@username", customer.Username);
+                        
                         return cmd.ExecuteNonQuery() > 0;
                     }
                 }

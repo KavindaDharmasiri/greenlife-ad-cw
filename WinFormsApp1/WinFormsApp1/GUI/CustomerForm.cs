@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Windows.Forms;
 using System.Linq;
+using System.Collections.Generic;
 using WinFormsApp1.Backend;
 
 namespace WinFormsApp1.GUI
@@ -9,47 +10,47 @@ namespace WinFormsApp1.GUI
     public partial class CustomerForm : Form
     {
         private Customer currentCustomer;
-        private Panel headerPanel, contentPanel;
-        private Label welcomeLabel;
-        private Button btnSearch, btnCart, btnOrders, btnProfile, btnLogout;
-        private TextBox txtSearch;
-        private DataGridView dgvProducts;
+        private TabControl tabControl;
+        private DataGridView dgvProducts, dgvCart, dgvOrders;
+        private TextBox txtSearch, txtMinPrice, txtMaxPrice;
+        private ComboBox cmbCategory;
+        private List<CartItem> cartItems = new List<CartItem>();
         
         public CustomerForm(Customer customer)
         {
             currentCustomer = customer;
             InitializeComponent();
-            LoadProducts();
+            LoadData();
         }
         
         private void InitializeComponent()
         {
-            this.Size = new Size(900, 600);
+            this.Size = new Size(1000, 700);
             this.StartPosition = FormStartPosition.CenterScreen;
             this.Text = "Green Life Store - Customer Portal";
             
-            // Header Panel
-            headerPanel = new Panel
+            // Header with logout
+            var headerPanel = new Panel
             {
-                Size = new Size(900, 80),
+                Size = new Size(1000, 60),
                 Location = new Point(0, 0),
                 BackColor = Color.FromArgb(46, 204, 113)
             };
             
-            welcomeLabel = new Label
+            var welcomeLabel = new Label
             {
                 Text = $"Welcome, {currentCustomer.FullName}!",
-                Font = new Font("Segoe UI", 16, FontStyle.Bold),
+                Font = new Font("Segoe UI", 14, FontStyle.Bold),
                 ForeColor = Color.White,
                 Size = new Size(400, 30),
-                Location = new Point(20, 25)
+                Location = new Point(20, 15)
             };
             
-            btnLogout = new Button
+            var btnLogout = new Button
             {
                 Text = "Logout",
                 Size = new Size(80, 30),
-                Location = new Point(800, 25),
+                Location = new Point(900, 15),
                 BackColor = Color.FromArgb(231, 76, 60),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat
@@ -60,34 +61,43 @@ namespace WinFormsApp1.GUI
             headerPanel.Controls.Add(welcomeLabel);
             headerPanel.Controls.Add(btnLogout);
             
-            // Content Panel
-            contentPanel = new Panel
+            // Tab Control
+            tabControl = new TabControl
             {
-                Size = new Size(900, 520),
-                Location = new Point(0, 80),
-                BackColor = Color.White
+                Size = new Size(980, 620),
+                Location = new Point(10, 70)
             };
             
-            // Search Panel
-            var searchPanel = new Panel
-            {
-                Size = new Size(860, 60),
-                Location = new Point(20, 20),
-                BackColor = Color.FromArgb(240, 240, 240)
-            };
+            CreateProductsTab();
+            CreateCartTab();
+            CreateOrdersTab();
+            CreateProfileTab();
             
-            txtSearch = new TextBox
-            {
-                Size = new Size(300, 25),
-                Location = new Point(20, 18),
-                Font = new Font("Segoe UI", 10)
-            };
+            this.Controls.Add(headerPanel);
+            this.Controls.Add(tabControl);
+        }
+        
+        private void CreateProductsTab()
+        {
+            var productsTab = new TabPage("Products");
             
-            btnSearch = new Button
+            // Search controls
+            var searchPanel = new Panel { Size = new Size(950, 80), Location = new Point(10, 10), BackColor = Color.FromArgb(240, 240, 240) };
+            
+            txtSearch = new TextBox { Size = new Size(200, 25), Location = new Point(10, 15), PlaceholderText = "Search products..." };
+            
+            cmbCategory = new ComboBox { Size = new Size(120, 25), Location = new Point(220, 15), DropDownStyle = ComboBoxStyle.DropDownList };
+            cmbCategory.Items.AddRange(new[] { "All Categories", "Electronics", "Clothing", "Books", "Home" });
+            cmbCategory.SelectedIndex = 0;
+            
+            txtMinPrice = new TextBox { Size = new Size(80, 25), Location = new Point(350, 15), PlaceholderText = "Min Price" };
+            txtMaxPrice = new TextBox { Size = new Size(80, 25), Location = new Point(440, 15), PlaceholderText = "Max Price" };
+            
+            var btnSearch = new Button
             {
-                Text = "Search Products",
-                Size = new Size(120, 25),
-                Location = new Point(340, 18),
+                Text = "Search",
+                Size = new Size(80, 25),
+                Location = new Point(530, 15),
                 BackColor = Color.FromArgb(52, 152, 219),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat
@@ -95,62 +105,289 @@ namespace WinFormsApp1.GUI
             btnSearch.FlatAppearance.BorderSize = 0;
             btnSearch.Click += BtnSearch_Click;
             
-            btnCart = new Button
+            var btnAddToCart = new Button
             {
-                Text = "View Cart",
+                Text = "Add to Cart",
                 Size = new Size(100, 25),
-                Location = new Point(480, 18),
+                Location = new Point(620, 15),
+                BackColor = Color.FromArgb(46, 204, 113),
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat
+            };
+            btnAddToCart.FlatAppearance.BorderSize = 0;
+            btnAddToCart.Click += BtnAddToCart_Click;
+            
+            var btnReview = new Button
+            {
+                Text = "Rate Product",
+                Size = new Size(100, 25),
+                Location = new Point(730, 15),
                 BackColor = Color.FromArgb(230, 126, 34),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat
             };
-            btnCart.FlatAppearance.BorderSize = 0;
+            btnReview.FlatAppearance.BorderSize = 0;
+            btnReview.Click += BtnReview_Click;
             
-            btnOrders = new Button
+            searchPanel.Controls.AddRange(new Control[] { txtSearch, cmbCategory, txtMinPrice, txtMaxPrice, btnSearch, btnAddToCart, btnReview });
+            
+            // Products grid
+            dgvProducts = new DataGridView
             {
-                Text = "My Orders",
-                Size = new Size(100, 25),
-                Location = new Point(600, 18),
+                Size = new Size(950, 480),
+                Location = new Point(10, 100),
+                AllowUserToAddRows = false,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                ReadOnly = true
+            };
+            
+            productsTab.Controls.Add(searchPanel);
+            productsTab.Controls.Add(dgvProducts);
+            tabControl.TabPages.Add(productsTab);
+        }
+        
+        private void CreateCartTab()
+        {
+            var cartTab = new TabPage("🛒 Shopping Cart");
+            
+            var btnRemove = new Button
+            {
+                Text = "❌ Remove Item",
+                Size = new Size(120, 30),
+                Location = new Point(10, 10),
+                BackColor = Color.FromArgb(231, 76, 60),
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat
+            };
+            btnRemove.FlatAppearance.BorderSize = 0;
+            btnRemove.Click += BtnRemoveFromCart_Click;
+            
+            var btnPlaceOrder = new Button
+            {
+                Text = "✅ Place Order",
+                Size = new Size(120, 30),
+                Location = new Point(140, 10),
+                BackColor = Color.FromArgb(46, 204, 113),
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat
+            };
+            btnPlaceOrder.FlatAppearance.BorderSize = 0;
+            btnPlaceOrder.Click += BtnPlaceOrder_Click;
+            
+            var btnClearCart = new Button
+            {
+                Text = "🗑️ Clear Cart",
+                Size = new Size(120, 30),
+                Location = new Point(270, 10),
+                BackColor = Color.FromArgb(149, 165, 166),
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat
+            };
+            btnClearCart.FlatAppearance.BorderSize = 0;
+            btnClearCart.Click += (s, e) => {
+                if (MessageBox.Show("Clear all items from cart?", "Confirm", MessageBoxButtons.YesNo) == DialogResult.Yes)
+                {
+                    cartItems.Clear();
+                    LoadCart();
+                }
+            };
+            
+            dgvCart = new DataGridView
+            {
+                Size = new Size(950, 520),
+                Location = new Point(10, 50),
+                AllowUserToAddRows = false,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect
+            };
+            
+            cartTab.Controls.AddRange(new Control[] { btnRemove, btnPlaceOrder, btnClearCart, dgvCart });
+            tabControl.TabPages.Add(cartTab);
+        }
+        
+        private void CreateOrdersTab()
+        {
+            var ordersTab = new TabPage("Track Orders");
+            
+            var btnRefresh = new Button
+            {
+                Text = "🔄 Refresh Orders",
+                Size = new Size(130, 30),
+                Location = new Point(10, 10),
+                BackColor = Color.FromArgb(52, 152, 219),
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat
+            };
+            btnRefresh.FlatAppearance.BorderSize = 0;
+            btnRefresh.Click += (s, e) => LoadOrders();
+            
+            var btnViewDetails = new Button
+            {
+                Text = "📋 View Details",
+                Size = new Size(130, 30),
+                Location = new Point(150, 10),
                 BackColor = Color.FromArgb(155, 89, 182),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat
             };
-            btnOrders.FlatAppearance.BorderSize = 0;
-            
-            searchPanel.Controls.Add(txtSearch);
-            searchPanel.Controls.Add(btnSearch);
-            searchPanel.Controls.Add(btnCart);
-            searchPanel.Controls.Add(btnOrders);
-            
-            // Products Grid
-            dgvProducts = new DataGridView
-            {
-                Size = new Size(860, 400),
-                Location = new Point(20, 100),
-                BackgroundColor = Color.White,
-                BorderStyle = BorderStyle.FixedSingle,
-                AllowUserToAddRows = false,
-                AllowUserToDeleteRows = false,
-                ReadOnly = true,
-                SelectionMode = DataGridViewSelectionMode.FullRowSelect
+            btnViewDetails.FlatAppearance.BorderSize = 0;
+            btnViewDetails.Click += (s, e) => {
+                if (dgvOrders.SelectedRows.Count > 0)
+                {
+                    var orderId = (int)dgvOrders.SelectedRows[0].Cells["OrderID"].Value;
+                    var order = StoreEngine.Orders.FirstOrDefault(o => o.Id == orderId);
+                    if (order != null)
+                    {
+                        using (var detailsForm = new OrderDetailsForm(order))
+                        {
+                            detailsForm.ShowDialog();
+                        }
+                    }
+                }
+                else
+                {
+                    MessageBox.Show("Please select an order to view details.", "Selection Required");
+                }
             };
             
-            contentPanel.Controls.Add(searchPanel);
-            contentPanel.Controls.Add(dgvProducts);
+            dgvOrders = new DataGridView
+            {
+                Size = new Size(950, 520),
+                Location = new Point(10, 50),
+                AllowUserToAddRows = false,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                ReadOnly = true
+            };
             
-            this.Controls.Add(headerPanel);
-            this.Controls.Add(contentPanel);
+            ordersTab.Controls.AddRange(new Control[] { btnRefresh, btnViewDetails, dgvOrders });
+            tabControl.TabPages.Add(ordersTab);
+        }
+        
+        private void CreateProfileTab()
+        {
+            var profileTab = new TabPage("Profile");
+            
+            var txtFullName = new TextBox { Size = new Size(250, 25), Location = new Point(150, 50), Text = currentCustomer.FullName };
+            var txtEmail = new TextBox { Size = new Size(250, 25), Location = new Point(150, 90), Text = currentCustomer.Email };
+            var txtAddress = new TextBox { Size = new Size(250, 25), Location = new Point(150, 130), Text = currentCustomer.Address };
+            var txtPhone = new TextBox { Size = new Size(250, 25), Location = new Point(150, 170), Text = currentCustomer.Phone };
+            
+            var btnUpdate = new Button
+            {
+                Text = "Update Profile",
+                Size = new Size(120, 35),
+                Location = new Point(150, 220),
+                BackColor = Color.FromArgb(52, 152, 219),
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat
+            };
+            btnUpdate.FlatAppearance.BorderSize = 0;
+            btnUpdate.Click += (s, e) => {
+                currentCustomer.FullName = txtFullName.Text;
+                currentCustomer.Email = txtEmail.Text;
+                currentCustomer.Address = txtAddress.Text;
+                currentCustomer.Phone = txtPhone.Text;
+                MessageBox.Show("Profile updated successfully!", "Success");
+            };
+            
+            profileTab.Controls.AddRange(new Control[] {
+                new Label { Text = "Full Name:", Location = new Point(50, 53) },
+                txtFullName,
+                new Label { Text = "Email:", Location = new Point(50, 93) },
+                txtEmail,
+                new Label { Text = "Address:", Location = new Point(50, 133) },
+                txtAddress,
+                new Label { Text = "Phone:", Location = new Point(50, 173) },
+                txtPhone,
+                btnUpdate
+            });
+            
+            tabControl.TabPages.Add(profileTab);
+        }
+        
+        private void LoadData()
+        {
+            LoadProducts();
+            LoadCart();
+            LoadOrders();
         }
         
         private void LoadProducts()
         {
-            dgvProducts.DataSource = StoreEngine.Products.Select(p => new
+            try
             {
-                p.Id,
-                p.Name,
-                p.Category,
-                Price = p.Price.ToString("C"),
-                p.Stock
+                var products = StoreEngine.Products;
+                System.Diagnostics.Debug.WriteLine($"Loading {products.Count} products");
+                
+                if (!products.Any())
+                {
+                    MessageBox.Show("No products found in database. Please add some products first.", "No Products");
+                    return;
+                }
+                
+                dgvProducts.DataSource = products.Select(p => new
+                {
+                    p.Id,
+                    p.Name,
+                    p.Category,
+                    OriginalPrice = p.Price.ToString("C"),
+                    Discount = p.DiscountPercentage > 0 ? $"{p.DiscountPercentage}%" : "None",
+                    FinalPrice = p.DiscountedPrice.ToString("C"),
+                    p.Stock,
+                    Rating = p.Rating > 0 ? $"{p.Rating:F1}/5 ({p.ReviewCount})" : "No reviews"
+                }).ToList();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Error loading products: {ex.Message}", "Error");
+            }
+        }
+        
+        private void BtnReview_Click(object sender, EventArgs e)
+        {
+            if (dgvProducts.SelectedRows.Count > 0)
+            {
+                var id = (int)dgvProducts.SelectedRows[0].Cells["Id"].Value;
+                var product = StoreEngine.Products.FirstOrDefault(p => p.Id == id);
+                
+                if (product != null)
+                {
+                    using (var reviewForm = new ReviewForm(product, currentCustomer))
+                    {
+                        if (reviewForm.ShowDialog() == DialogResult.OK)
+                        {
+                            LoadProducts(); // Refresh to show updated rating
+                        }
+                    }
+                }
+            }
+            else
+            {
+                MessageBox.Show("Please select a product to review.", "Selection Required");
+            }
+        }
+        
+        private void LoadCart()
+        {
+            dgvCart.DataSource = cartItems.Select(c => new
+            {
+                c.ProductId,
+                c.ProductName,
+                c.Price,
+                c.Quantity,
+                Total = (c.Price * c.Quantity).ToString("C")
+            }).ToList();
+        }
+        
+        private void LoadOrders()
+        {
+            var customerOrders = StoreEngine.Orders.Where(o => o.CustomerUsername == currentCustomer.Username).OrderByDescending(o => o.OrderDate);
+            dgvOrders.DataSource = customerOrders.Select(o => new
+            {
+                OrderID = o.Id,
+                OrderDate = o.OrderDate.ToString("yyyy-MM-dd HH:mm"),
+                Status = o.Status,
+                Items = o.Items?.Count ?? 0,
+                TotalAmount = o.TotalAmount.ToString("C")
             }).ToList();
         }
         
@@ -158,20 +395,171 @@ namespace WinFormsApp1.GUI
         {
             try
             {
-                var results = StoreEngine.LinearSearch(txtSearch.Text);
-                dgvProducts.DataSource = results.Select(p => new
+                var products = StoreEngine.Products.AsEnumerable();
+                
+                // Search by name
+                if (!string.IsNullOrEmpty(txtSearch.Text))
+                    products = products.Where(p => p.Name.ToLower().Contains(txtSearch.Text.ToLower()));
+                
+                // Filter by category
+                if (cmbCategory.SelectedIndex > 0)
+                    products = products.Where(p => p.Category == cmbCategory.Text);
+                
+                // Filter by price range
+                if (decimal.TryParse(txtMinPrice.Text, out decimal minPrice))
+                    products = products.Where(p => p.DiscountedPrice >= minPrice);
+                
+                if (decimal.TryParse(txtMaxPrice.Text, out decimal maxPrice))
+                    products = products.Where(p => p.DiscountedPrice <= maxPrice);
+                
+                dgvProducts.DataSource = products.Select(p => new
                 {
                     p.Id,
                     p.Name,
                     p.Category,
-                    Price = p.Price.ToString("C"),
-                    p.Stock
+                    OriginalPrice = p.Price.ToString("C"),
+                    Discount = p.DiscountPercentage > 0 ? $"{p.DiscountPercentage}%" : "None",
+                    FinalPrice = p.DiscountedPrice.ToString("C"),
+                    p.Stock,
+                    Rating = p.Rating > 0 ? $"{p.Rating:F1}/5 ({p.ReviewCount})" : "No reviews"
                 }).ToList();
+                
+                var resultCount = products.Count();
+                MessageBox.Show($"Found {resultCount} product(s) matching your search.", "Search Results");
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Search error: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show($"Search error: {ex.Message}", "Error");
             }
         }
+        
+        private void BtnAddToCart_Click(object sender, EventArgs e)
+        {
+            if (dgvProducts.SelectedRows.Count > 0)
+            {
+                var id = (int)dgvProducts.SelectedRows[0].Cells["Id"].Value;
+                var product = StoreEngine.Products.FirstOrDefault(p => p.Id == id);
+                
+                if (product != null && product.Stock > 0)
+                {
+                    // Ask for quantity
+                    string input = Microsoft.VisualBasic.Interaction.InputBox(
+                        $"Enter quantity for {product.Name}:\n(Available: {product.Stock})\nPrice: {product.DiscountedPrice:C}", 
+                        "Add to Cart", "1");
+                    
+                    if (int.TryParse(input, out int quantity) && quantity > 0)
+                    {
+                        if (quantity <= product.Stock)
+                        {
+                            var existingItem = cartItems.FirstOrDefault(c => c.ProductId == id);
+                            if (existingItem != null)
+                            {
+                                existingItem.Quantity += quantity;
+                            }
+                            else
+                            {
+                                cartItems.Add(new CartItem
+                                {
+                                    ProductId = id,
+                                    ProductName = product.Name,
+                                    Price = product.DiscountedPrice,
+                                    Quantity = quantity
+                                });
+                            }
+                            LoadCart();
+                            MessageBox.Show($"{quantity} x {product.Name} added to cart!\nTotal: {(product.DiscountedPrice * quantity):C}", "Success");
+                        }
+                        else
+                        {
+                            MessageBox.Show($"Only {product.Stock} items available!", "Error");
+                        }
+                    }
+                }
+                else
+                {
+                    MessageBox.Show("Product out of stock!", "Error");
+                }
+            }
+            else
+            {
+                MessageBox.Show("Please select a product to add to cart.", "Selection Required");
+            }
+        }
+        
+        private void BtnRemoveFromCart_Click(object sender, EventArgs e)
+        {
+            if (dgvCart.SelectedRows.Count > 0)
+            {
+                var productId = (int)dgvCart.SelectedRows[0].Cells["ProductId"].Value;
+                cartItems.RemoveAll(c => c.ProductId == productId);
+                LoadCart();
+            }
+        }
+        
+        private void BtnPlaceOrder_Click(object sender, EventArgs e)
+        {
+            if (cartItems.Any())
+            {
+                // Check stock availability for all items
+                foreach (var cartItem in cartItems)
+                {
+                    var product = StoreEngine.Products.FirstOrDefault(p => p.Id == cartItem.ProductId);
+                    if (product == null || product.Stock < cartItem.Quantity)
+                    {
+                        MessageBox.Show($"Insufficient stock for {cartItem.ProductName}. Available: {product?.Stock ?? 0}, Required: {cartItem.Quantity}", "Stock Error");
+                        return;
+                    }
+                }
+                
+                // Reduce stock for all items
+                foreach (var cartItem in cartItems)
+                {
+                    var product = StoreEngine.Products.FirstOrDefault(p => p.Id == cartItem.ProductId);
+                    if (product != null)
+                    {
+                        product.Stock -= cartItem.Quantity;
+                        StoreEngine.UpdateProduct(product); // Save to database
+                    }
+                }
+                
+                var totalAmount = cartItems.Sum(c => c.Price * c.Quantity);
+                var order = new Order
+                {
+                    CustomerUsername = currentCustomer.Username,
+                    OrderDate = DateTime.Now,
+                    Status = "Pending",
+                    TotalAmount = totalAmount,
+                    Items = cartItems.Select(c => new OrderItem
+                    {
+                        ProductId = c.ProductId,
+                        ProductName = c.ProductName,
+                        Quantity = c.Quantity,
+                        Price = c.Price
+                    }).ToList()
+                };
+                
+                // Save order to database
+                DatabaseService.SaveOrder(order);
+                
+                cartItems.Clear();
+                LoadCart();
+                LoadOrders();
+                LoadProducts(); // Refresh products to show updated stock
+                
+                MessageBox.Show($"Order placed successfully! Total: {totalAmount:C}\nStock has been updated.", "Success");
+            }
+            else
+            {
+                MessageBox.Show("Cart is empty!", "Error");
+            }
+        }
+    }
+    
+    public class CartItem
+    {
+        public int ProductId { get; set; }
+        public string ProductName { get; set; }
+        public decimal Price { get; set; }
+        public int Quantity { get; set; }
     }
 }

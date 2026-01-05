@@ -160,7 +160,8 @@ namespace WinFormsApp1.GUI
                 }
                 
                 // Check if username already exists
-                if (StoreEngine.Users.Any(u => u.Username.ToLower() == txtUsername.Text.ToLower()))
+                var existingUsers = DatabaseService.GetAllCustomers();
+                if (existingUsers.Any(u => u.Username.ToLower() == txtUsername.Text.ToLower()))
                 {
                     MessageBox.Show("Username already exists. Please choose a different username.", "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     txtUsername.Focus();

@@ -17,7 +17,7 @@ namespace WinFormsApp1
                 return;
             }
             
-            using (LoginForm loginForm = new LoginForm())
+            using (ModernLoginForm loginForm = new ModernLoginForm())
             {
                 if (loginForm.ShowDialog() == DialogResult.OK)
                 {
